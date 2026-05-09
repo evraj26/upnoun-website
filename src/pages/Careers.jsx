@@ -5,6 +5,7 @@ import { MapPin, Clock, Briefcase, ChevronDown, Upload, Send, Search } from 'luc
 import ScrollReveal from '../components/common/ScrollReveal'
 import GlassCard from '../components/common/GlassCard'
 import toast from 'react-hot-toast'
+import { supabase } from '../lib/supabase'
 
 const pageVariants = {
   initial: { opacity: 0, y: 20 },
@@ -157,20 +158,23 @@ export default function Careers() {
       })
     }
 
-    const saved = JSON.parse(localStorage.getItem('upnoun_applications') || '[]')
-    saved.push({
-      id: Date.now(),
-      jobTitle: applyJob.title,
+    const record = {
+      job_title: applyJob.title,
       name: form.name,
       email: form.email,
       phone: form.phone,
-      coverLetter: form.coverLetter,
-      resumeName: resumeFile?.name || null,
-      resumeData,
-      createdAt: new Date().toISOString(),
+      cover_letter: form.coverLetter,
+      resume_name: resumeFile?.name || null,
+      resume_data: resumeData,
       status: 'new',
-    })
-    localStorage.setItem('upnoun_applications', JSON.stringify(saved))
+    }
+    const { error } = await supabase.from('applications').insert([record])
+    if (error) {
+      // fallback localStorage
+      const saved = JSON.parse(localStorage.getItem('upnoun_applications') || '[]')
+      saved.push({ id: Date.now(), jobTitle: applyJob.title, ...form, resumeName: resumeFile?.name || null, resumeData, createdAt: new Date().toISOString(), status: 'new' })
+      localStorage.setItem('upnoun_applications', JSON.stringify(saved))
+    }
     toast.success("Application submitted! We'll be in touch within 48 hours.")
     setApplyJob(null)
     setForm({ name: '', email: '', phone: '', coverLetter: '' })

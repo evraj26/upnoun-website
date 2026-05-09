@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Mail, Briefcase, FileText, LayoutDashboard, LogOut, Eye, Search, Send, CheckCircle, XCircle, Clock, Settings, Layers, Trash2, Download, Hourglass } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import Logo from '../../components/common/Logo'
 import toast from 'react-hot-toast'
 import emailjs from '@emailjs/browser'
+import { supabase } from '../../lib/supabase'
 
 const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/admin' },
@@ -15,13 +16,16 @@ const navItems = [
   { icon: Trash2, label: 'Trash', path: '/admin/trash' },
 ]
 
-const loadApps = () =>
-  JSON.parse(localStorage.getItem('upnoun_applications') || '[]')
-    .map(a => ({ ...a, _id: String(a.id), status: a.status || 'new' }))
-
 export default function AdminCareers() {
-  const [apps, setApps] = useState(loadApps)
+  const [apps, setApps] = useState([])
   const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    supabase.from('applications').select('*').order('created_at', { ascending: false })
+      .then(({ data }) => {
+        if (data) setApps(data.map(a => ({ ...a, _id: String(a.id), jobTitle: a.job_title, coverLetter: a.cover_letter, resumeName: a.resume_name, resumeData: a.resume_data })))
+      })
+  }, [])
   const [selected, setSelected] = useState(null)
   const [replyMode, setReplyMode] = useState(false)
   const [replySubject, setReplySubject] = useState('')
@@ -29,16 +33,11 @@ export default function AdminCareers() {
   const { logout } = useAuth()
   const navigate = useNavigate()
 
-  const handleDelete = (id) => {
-    const app = apps.find(a => a._id === id)
-    const trash = JSON.parse(localStorage.getItem('upnoun_trash') || '[]')
-    trash.unshift({ id: Date.now(), type: 'application', data: app, deletedAt: new Date().toISOString() })
-    localStorage.setItem('upnoun_trash', JSON.stringify(trash))
-    const remaining = apps.filter(a => a._id !== id)
-    setApps(remaining)
-    localStorage.setItem('upnoun_applications', JSON.stringify(remaining.map(a => ({ ...a, id: a._id }))))
+  const handleDelete = async (id) => {
+    await supabase.from('applications').delete().eq('id', id)
+    setApps(prev => prev.filter(a => a._id !== id))
     if (selected?._id === id) setSelected(null)
-    toast.success('Moved to trash!')
+    toast.success('Deleted!')
   }
 
   const openReply = (app) => {
@@ -61,11 +60,8 @@ export default function AdminCareers() {
   }
 
   const updateStatus = async (id, status) => {
-    setApps(prev => {
-      const updated = prev.map(a => a._id === id ? { ...a, status } : a)
-      localStorage.setItem('upnoun_applications', JSON.stringify(updated.map(a => ({ ...a, id: a._id }))))
-      return updated
-    })
+    await supabase.from('applications').update({ status }).eq('id', id)
+    setApps(prev => prev.map(a => a._id === id ? { ...a, status } : a))
     const app = apps.find(a => a._id === id)
     setSelected(prev => prev ? { ...prev, status } : prev)
 

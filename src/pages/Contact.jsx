@@ -5,6 +5,7 @@ import { Mail, Phone, MapPin, MessageSquare, Clock, Send, CheckCircle, Globe } f
 import ScrollReveal from '../components/common/ScrollReveal'
 import GlassCard from '../components/common/GlassCard'
 import toast from 'react-hot-toast'
+import { supabase } from '../lib/supabase'
 
 const pageVariants = {
   initial: { opacity: 0, y: 20 },
@@ -21,12 +22,16 @@ export default function Contact() {
   const [loading, setLoading] = useState(false)
   const [submitted, setSubmitted] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setLoading(true)
-    const saved = JSON.parse(localStorage.getItem('upnoun_contacts') || '[]')
-    saved.push({ id: Date.now(), ...form, createdAt: new Date().toISOString(), status: 'new' })
-    localStorage.setItem('upnoun_contacts', JSON.stringify(saved))
+    const { error } = await supabase.from('contacts').insert([{ ...form, status: 'new' }])
+    if (error) {
+      // fallback to localStorage
+      const saved = JSON.parse(localStorage.getItem('upnoun_contacts') || '[]')
+      saved.push({ id: Date.now(), ...form, createdAt: new Date().toISOString(), status: 'new' })
+      localStorage.setItem('upnoun_contacts', JSON.stringify(saved))
+    }
     setSubmitted(true)
     setLoading(false)
     toast.success("Message sent! We'll respond within 2 hours.")

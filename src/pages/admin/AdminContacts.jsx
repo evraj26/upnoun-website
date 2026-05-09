@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Mail, Trash2, Eye, LayoutDashboard, Briefcase, FileText, LogOut, Search, Layers, Send, X, RotateCcw } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import toast from 'react-hot-toast'
 import Logo from '../../components/common/Logo'
+import { supabase } from '../../lib/supabase'
 
 const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/admin' },
@@ -14,13 +15,16 @@ const navItems = [
   { icon: Trash2, label: 'Trash', path: '/admin/trash' },
 ]
 
-const loadContacts = () =>
-  JSON.parse(localStorage.getItem('upnoun_contacts') || '[]')
-    .map(c => ({ ...c, _id: String(c.id), status: c.status || 'new' }))
-
 export default function AdminContacts() {
-  const [contacts, setContacts] = useState(loadContacts)
+  const [contacts, setContacts] = useState([])
   const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    supabase.from('contacts').select('*').order('created_at', { ascending: false })
+      .then(({ data }) => {
+        if (data) setContacts(data.map(c => ({ ...c, _id: String(c.id) })))
+      })
+  }, [])
   const [selected, setSelected] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
   const [replyMode, setReplyMode] = useState(false)
@@ -35,17 +39,12 @@ export default function AdminContacts() {
     (c.company || '').toLowerCase().includes(search.toLowerCase())
   )
 
-  const handleDelete = (id) => {
-    const contact = contacts.find(c => c._id === id)
-    const trash = JSON.parse(localStorage.getItem('upnoun_trash') || '[]')
-    trash.unshift({ id: Date.now(), type: 'contact', data: contact, deletedAt: new Date().toISOString() })
-    localStorage.setItem('upnoun_trash', JSON.stringify(trash))
-    const remaining = contacts.filter(c => c._id !== id)
-    setContacts(remaining)
-    localStorage.setItem('upnoun_contacts', JSON.stringify(remaining.map(c => ({ ...c, id: c._id }))))
+  const handleDelete = async (id) => {
+    await supabase.from('contacts').delete().eq('id', id)
+    setContacts(prev => prev.filter(c => c._id !== id))
     setDeleteId(null)
     if (selected?._id === id) { setSelected(null); setReplyMode(false) }
-    toast.success('Moved to trash!')
+    toast.success('Deleted!')
   }
 
   const openReply = (contact) => {

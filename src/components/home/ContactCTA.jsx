@@ -3,19 +3,23 @@ import { motion } from 'framer-motion'
 import { Send, Phone, Mail, MessageSquare, CheckCircle } from 'lucide-react'
 import ScrollReveal from '../common/ScrollReveal'
 import toast from 'react-hot-toast'
+import { supabase } from '../../lib/supabase'
 
 export default function ContactCTA() {
   const [form, setForm] = useState({ name: '', email: '', phone: '', company: '', service: '', message: '' })
   const [loading, setLoading] = useState(false)
   const [submitted, setSubmitted] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (loading) return
     setLoading(true)
-    const saved = JSON.parse(localStorage.getItem('upnoun_contacts') || '[]')
-    saved.push({ id: Date.now(), ...form, createdAt: new Date().toISOString(), status: 'new' })
-    localStorage.setItem('upnoun_contacts', JSON.stringify(saved))
+    const { error } = await supabase.from('contacts').insert([{ ...form, status: 'new' }])
+    if (error) {
+      const saved = JSON.parse(localStorage.getItem('upnoun_contacts') || '[]')
+      saved.push({ id: Date.now(), ...form, createdAt: new Date().toISOString(), status: 'new' })
+      localStorage.setItem('upnoun_contacts', JSON.stringify(saved))
+    }
     setSubmitted(true)
     setLoading(false)
     toast.success('Message sent! Our team will contact you within 2 hours.')
